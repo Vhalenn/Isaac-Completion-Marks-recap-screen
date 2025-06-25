@@ -1,0 +1,4 @@
+# Ignore everything
+.vscode/
+
+# But not these files...
