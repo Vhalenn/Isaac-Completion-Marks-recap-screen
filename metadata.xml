@@ -1,8 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
 <metadata>
-	<name>my_mod</name>
-	<directory>my_mod</directory>
-	<description/>
-	<version>1.0</version>
-	<visibility/>
-</metadata>
+    <name>Completion-Marks Recap Screen [REPENTOGON]</name>
+    <directory>completion marks recap screen</directory>
+    <id>3508416290</id>
+    <description>Mod require Repentagon in order to work!
 
+A main-menu mod allowing to show all characters completion marks post-it at once! </description>
+    <version>1.1</version>
+    <visibility>Friends Only</visibility>
+    <tag id="Lua"/>
+</metadata>
