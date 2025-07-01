@@ -1,11 +1,13 @@
 local mod = RegisterMod("Completion-Marks Recap Screen", 1)
+local game = Game()
 local number_of_input = 0
 local main_menu_render = 0
 local tainted_storage = 0
 local time_in_custom_menu = 0 -- Used for animation (Transaltion)
 local time_in_tainted_menu = 0 -- Used for animation (Scale)
-local keyboard_btn_pressed = false
-local font -- Used for main title
+
+local debugLog = false
+local is_using_gamepad = false
 
 local in_chara_menu = false
 local display_menu = false
@@ -16,7 +18,7 @@ local completion_all_scale = 0.6
 local chara_base_scale = 0.5
 local chara_all_scale = 0.3
 
- local chara_count_base = 18
+local chara_count_base = 18
 local chara_name = {"00_Random", "01_Isaac", "02_Magdalene", "03_Cain", "04_Judas", "06_Bluebaby", "05_Eve", "07_Samson", "08_Azazel", "09_Lazarus", "10_Eden", "11_TheLost", "12_Lilith", "13_Keeper", "15_Apollyon", "16_TheForgotten", "17_Bethany", "18_JacobEsau"}
 local chara_type_id = {      -1,          0,              1,         2,          3,             4,        5,           6,           7,            8,         9,           10,          13,          14,            15,                16,           18,             19}
 local chara_achievement_id = {-1,        -1,              1,         2,          3,            32,        42,         67,           79,          80,        81,           82,         199,         251,           340,               390,          404,            405}
@@ -24,22 +26,65 @@ local chara_achievement_id = {-1,        -1,              1,         2,         
 local chara_type_id_alt = {      -1,         21,             22,        23,         24,            25,       26,          27,          28,           29,        30,           31,          32,          33,            34,                35,           36,             37}
 local chara_achievement_id_alt = {-1,       474,            475,       476,        477,           478,      479,        480,         481,         482,       483,          484,         485,         486,           487,               488,          489,            490}
 
+
 local persistent_game_data
 local COMPLETION_FILE_PATH = "gfx/ui/completion_widget.anm2"
-local completion_sprite
 local COMPLETION_OUTLINE_FILE_PATH = "gfx/ui/completion_widget_outline.anm2"
-local completion_outline_sprite
 local COMPLETION_GOLD_FILE_PATH = "gfx/ui/completion_widget_gold.anm2"
-local completion_gold_sprite
 local PORTRAIT_FILE_PATH = "gfx/ui/main menu/characterportraits.anm2"
-local portrait_sprite
 local PORTRAIT_ALT_FILE_PATH = "gfx/ui/main menu/characterportraitsalt.anm2"
-local portrait_alt_sprite
 local BG_FILE_PATH = "gfx/ui/main menu/menuoverlay.anm2"
-local bg_sprite
-local BTN_MAIN_FILE_PATH = "gfx/ui/main menu/modpageswapwidget.anm2"
-local btn_main_sprite
+local BTN_MAIN_FILE_PATH = "gfx/ui/main menu/modpageswapwidget.anm2" -- Button used to show Input / Keyboard button is Layer 2 / Transform is ButtonIcon
+local GAMEPAD_BTN_FILE_PATH = "gfx/ui/buttons.anm2"
+local TITLE_FILE_PATH = "gfx/ui/ui_streak.anm2"
 
+local MENU_SHOW_SOUND_ID = SoundEffect.SOUND_MENU_NOTE_APPEAR --"sfx/v2/menu_noteappear.wav"
+local MENU_HIDE_SOUND_ID = SoundEffect.SOUND_MENU_NOTE_HIDE
+
+--
+-- Loading ressources and sprites
+--
+
+local sfxManager = SFXManager()
+
+local font = Font() -- Used for main title
+font:Load("font/upheavalmini.fnt")
+
+local btn_main_sprite = Sprite()
+btn_main_sprite:Load(BTN_MAIN_FILE_PATH, true)
+btn_main_sprite:Play("Idle")
+
+local completion_sprite = Sprite()
+completion_sprite:Load(COMPLETION_FILE_PATH, true)
+completion_sprite:Play("Idle")
+
+local completion_outline_sprite = Sprite()
+completion_outline_sprite:Load(COMPLETION_OUTLINE_FILE_PATH, true)
+completion_outline_sprite:Play("Idle")
+
+local completion_gold_sprite = Sprite()
+completion_gold_sprite:Load(COMPLETION_GOLD_FILE_PATH, true)
+completion_gold_sprite:Play("Idle")
+
+local portrait_sprite = Sprite()
+portrait_sprite:Load(PORTRAIT_FILE_PATH, true)
+
+local portrait_alt_sprite = Sprite()
+portrait_alt_sprite:Load(PORTRAIT_ALT_FILE_PATH, true)
+
+local bg_sprite = Sprite()
+bg_sprite:Load(BG_FILE_PATH, true)
+bg_sprite:Play("Idle")
+
+local controllerSprites = Sprite()
+controllerSprites:Load(GAMEPAD_BTN_FILE_PATH, true)
+controllerSprites:Play("XboxOne")
+function mod:GetControllerSprite()
+	return controllerSprites --(player and player.ControllerIndex > 0 and controllerSprites)
+end
+
+local titleSprite = Sprite()
+titleSprite:Load(TITLE_FILE_PATH, true)
 
 function mod:DisplayBossCompletionMarkElement(completion_counter, completion, bossEnum, bossID, pos)
 
@@ -166,6 +211,36 @@ function mod:HasUnlockedAnyTaintedCharacter()
     return false
 end
 
+function mod:DisplayInputButton(btnPos, scale, frameToShow)
+
+    local btnFinalPos = Isaac.WorldToMenuPosition(MainMenuType.CHARACTER, btnPos)
+    btn_main_sprite.Scale = Vector(scale, scale)
+    btn_main_sprite.SetFrame(btn_main_sprite, frameToShow)
+
+    if is_using_gamepad then
+        btn_main_sprite.RenderLayer(btn_main_sprite, 0, btnFinalPos)
+        btn_main_sprite.RenderLayer(btn_main_sprite, 1, btnFinalPos)
+
+        -- The controller Button
+        local controllerSprite = mod:GetControllerSprite()
+        local controllerBtnFinalPos = btnFinalPos + Vector(-11, -1) * btn_main_sprite.Scale
+        controllerSprite.Scale = Vector(scale, scale) --completion_base_scale, completion_base_scale)
+        if controllerSprite then
+            -- LT = Frame 12 & RT = Frame 13
+            local controllerBtn = frameToShow > 0 and 13 or 12
+            controllerSprites.SetFrame(controllerSprites, controllerBtn)
+            controllerSprites.Render(controllerSprites, controllerBtnFinalPos)
+        else
+            Isaac.RenderText("No ControllerSprite", 5, 30, 1, 1, 1, 1)
+        end
+        -- End - Controller button
+    else
+
+        -- The default Keyboard sprite
+        btn_main_sprite.Render(btn_main_sprite, btnFinalPos)
+    end 
+end
+
 -- For floats
 function mod:Lerp(a, b, t)
 	return a + (b - a) * t
@@ -180,6 +255,7 @@ end
 function mod:MainMenuRender() -- Called every frame in the menu
     
     main_menu_render = 1
+    mod:CheckMenuState()
 
     if in_chara_menu then
         local chara_id = CharacterMenu.GetSelectedCharacterID()
@@ -192,10 +268,12 @@ function mod:MainMenuRender() -- Called every frame in the menu
             time_in_tainted_menu = 0
         end
 
-        --Isaac.RenderText("Selected character = "..chara_id.." tainted "..tainted.." at difficulty "..diff, 5, 30, 1, 1, 1, 1)
-        --Isaac.RenderText("Button action: "..tostring(keyboard_btn_pressed).." display menu: "..tostring(display_menu), 5, 60, 1, 1, 1, 1)
-        --Isaac.RenderText("Time: "..tostring(time_in_custom_menu).." frame_delta: "..tostring(Isaac:GetTime()), 5, 60, 1, 1, 1, 1)
-        --Isaac.RenderText(tostring(tainted_storage).." vs "..tostring(tainted), 5, 60, 1, 1, 1, 1)
+        if debugLog then 
+            Isaac.RenderText("Selected character = "..chara_id.." tainted "..tainted.." at difficulty "..diff, 5, 30, 1, 1, 1, 1)
+            Isaac.RenderText("Gamepad: "..tostring(is_using_gamepad).." display menu: "..tostring(display_menu), 5, 60, 1, 1, 1, 1)
+            Isaac.RenderText("Time: "..tostring(time_in_custom_menu).." frame_delta: "..tostring(Isaac:GetTime()), 5, 60, 1, 1, 1, 1)
+            Isaac.RenderText(tostring(tainted_storage).." vs "..tostring(tainted), 5, 60, 1, 1, 1, 1)
+        end
         
         -- For testing
         if Input.IsActionTriggered(ButtonAction.ACTION_MENULEFT, 0) then
@@ -204,10 +282,7 @@ function mod:MainMenuRender() -- Called every frame in the menu
 
         -- Input btn
         local btnPos = Vector( -5, 80)
-        local btnFinalPos = Isaac.WorldToMenuPosition(MainMenuType.CHARACTER, btnPos)
-        btn_main_sprite.Scale = Vector(completion_base_scale, completion_base_scale)
-        btn_main_sprite.SetFrame(btn_main_sprite, 0)
-        btn_main_sprite.Render(btn_main_sprite, btnFinalPos)
+        mod:DisplayInputButton(btnPos, completion_base_scale, 0)
 
         -- Animation
         local anim_speed = 8
@@ -254,6 +329,8 @@ function mod:MainMenuRender() -- Called every frame in the menu
             bg_sprite.Scale = bg_scale
             bg_sprite.Render(bg_sprite, Isaac.WorldToMenuPosition(MainMenuType.CHARACTER, bg_pos * bg_scale) )
 
+            local offsetYPos = 300
+
             for i = 2, chara_count, 1 do
 
                 if all_character_mode and i == chara_count_base + 1 then
@@ -287,7 +364,7 @@ function mod:MainMenuRender() -- Called every frame in the menu
                 
                 local center_pos = Vector(200, -20) -- Anim starts from the top
                 
-                posY = posY + (1 - math.min(lerp_value,1)) * 300
+                posY = posY + (1 - math.min(lerp_value,1)) * offsetYPos
                 local elem_pos = baseOffset + Vector(posX, posY)
                 elem_pos = Isaac.WorldToMenuPosition(MainMenuType.CHARACTER, elem_pos)
 
@@ -299,24 +376,34 @@ function mod:MainMenuRender() -- Called every frame in the menu
 
             end
 
-            local txt_pos = Isaac.WorldToMenuPosition(MainMenuType.CHARACTER, Vector(120, -10))
+            local txt_pos
+            txt_pos = Isaac.WorldToMenuPosition(MainMenuType.CHARACTER, Vector(200, -5))
+            if titleSprite.IsFinished(titleSprite) then 
+                --titleSprite.SetFrame(titleSprite, 0)
+                --titleSprite.Play(titleSprite, "TextIn", true)
+            end
+            titleSprite.Update(titleSprite)
+            titleSprite.RenderLayer(titleSprite, 0, txt_pos)
+            --titleSprite.Render(titleSprite, txt_pos)
+
+            txt_pos = Isaac.WorldToMenuPosition(MainMenuType.CHARACTER, Vector(120, -10))
             local txt_scale = 1.5
             local txt_color = KColor(1, 1, 1, lerp_value)
-            font:DrawStringScaled("Completion recap", txt_pos.X, txt_pos.Y, txt_scale, txt_scale, txt_color, 0, false)
+            font:DrawStringScaled("Completion recap ", txt_pos.X, txt_pos.Y, txt_scale, txt_scale, txt_color, 0, false)
+            if debugLog then 
+                font:DrawStringScaled("Debug "..tostring(titleSprite.GetFrame(titleSprite).." "..tostring(titleSprite.IsFinished(titleSprite))), txt_pos.X, txt_pos.Y + 15, txt_scale, txt_scale, txt_color, 0, false)
+            end
 
-            local btnPos = Vector( -10, 240)
-            local btnFinalPos = Isaac.WorldToMenuPosition(MainMenuType.CHARACTER, btnPos)
-            btn_main_sprite.Scale = Vector(0.7, 0.7)
-            btn_main_sprite.SetFrame(btn_main_sprite, 1)
-            btn_main_sprite.Render(btn_main_sprite, btnFinalPos)
+            -- Input Buttons
+            local btnPos = Vector( -30, 245)
+            local btnScale = 0.7
+            btnPos.Y = btnPos.Y + (1 - math.min(lerp_value,1)) * offsetYPos
+            mod:DisplayInputButton(btnPos, completion_base_scale * btnScale, 1)
             
             if mod:HasUnlockedAnyTaintedCharacter() then
-                btnPos.X = btnPos.X + 40
-                local btnFinalPos = Isaac.WorldToMenuPosition(MainMenuType.CHARACTER, btnPos)
-
+                btnPos.X = btnPos.X + 50 * btnScale
                 local frame_to_show = all_character_mode and 3 or 2
-                btn_main_sprite.SetFrame(btn_main_sprite, frame_to_show)
-                btn_main_sprite.Render(btn_main_sprite, btnFinalPos)
+                mod:DisplayInputButton(btnPos, completion_base_scale * btnScale, frame_to_show)
             end
         end
     end
@@ -325,23 +412,44 @@ end
 
 function mod:DisplayCustomMenu()
 
+    sfxManager:Play(MENU_SHOW_SOUND_ID)
     persistent_game_data = Isaac.GetPersistentGameData()
 
     -- Set values for animation
     time_in_tainted_menu = 1
     time_in_custom_menu = 0
+
+    -- Reset title anim
+    titleSprite.SetFrame(titleSprite, 0)
+    titleSprite.Play(titleSprite, "TextIn", true)
 end
 
-function mod:MenuInputAction(entity, input_hook, button_action) -- Called every frame in the menu
-    
-    number_of_input = number_of_input + 1
-    keyboard_btn_pressed = false
+function mod:HideCustomMenu()
 
-    if number_of_input <= 1 or main_menu_render <= 0 then
-        return
+    sfxManager:Play(MENU_HIDE_SOUND_ID)
+
+    -- Reset title anim
+    titleSprite.SetFrame(titleSprite, 0)
+    titleSprite.Play(titleSprite, "TextOut", true)
+end
+
+---@param controllerID integer
+function mod:CheckControlType(controllerID)
+
+    -- Button_Action Count = 26
+    for i = 1, 26, 1 do
+        if Input.IsActionTriggered(i, controllerID) then
+            is_using_gamepad = controllerID > 0
+            return
+        end
     end
 
-    local menu_type = MenuManager.GetActiveMenu()
+end
+
+function mod:CheckMenuState()
+    
+    -- In main menu
+    local menu_type = MenuManager.GetActiveMenu() -- Can only be used in main menu
     
     if(menu_type == MainMenuType.TITLE or menu_type == MainMenuType.SAVES) then
         return
@@ -349,21 +457,32 @@ function mod:MenuInputAction(entity, input_hook, button_action) -- Called every 
 
     if(menu_type == MainMenuType.CHARACTER) then
 
+        --print("input_hook "..tostring(input_hook).." -> "..tostring(button_action)) -- Spam all the time button_action 16 and 17
         in_chara_menu = true
     
         -- Show custom menu
-        if Input.IsButtonTriggered(Keyboard.KEY_T, 0) then
+        -- If Pressing T or LT
+        if Input.IsButtonTriggered(Keyboard.KEY_T, 0) or Input.IsActionTriggered(ButtonAction.ACTION_MENULT, 1) then
 
             number_of_input = 0 -- Add delay of 1 frame between input
             display_menu = not display_menu
 
-            print("T is pressed with display_menu: "..tostring(display_menu))
+            if debugLog then
+                print("T is pressed with display_menu: "..tostring(display_menu))
+            end
+
+
             if display_menu then
+                -- Show menu
                 mod:DisplayCustomMenu()
+            else
+                -- Hide menu
+                mod:HideCustomMenu()
             end
         end
 
-        if display_menu and Input.IsButtonTriggered(Keyboard.KEY_Y, 0) then
+        -- If Pressing Y or RT
+        if display_menu and (Input.IsButtonTriggered(Keyboard.KEY_Y, 0) or Input.IsActionTriggered(ButtonAction.ACTION_MENURT, 1)) then
 
             local hasTainted = mod:HasUnlockedAnyTaintedCharacter()
 
@@ -377,52 +496,39 @@ function mod:MenuInputAction(entity, input_hook, button_action) -- Called every 
             all_character_mode = not all_character_mode
         end
 
-        if Input.IsActionTriggered(ButtonAction.ACTION_MENUCONFIRM, 0) then
-            print("ACTION_MENUCONFIRM is pressed")
-        end
+        mod:CheckControlType(0)
+        mod:CheckControlType(1)
 
-        if Input.IsActionTriggered(ButtonAction.ACTION_MENULT, 0) then
-            print("ACTION_MENULT is pressed")
-        end
     else
         display_menu = false
     end
-
 end
 
---
--- Loading ressources and sprites
---
+--[[
+function mod:MenuInputAction(entity, input_hook, button_action) -- Called every frame in the menu
+    
+    number_of_input = number_of_input + 1
+    keyboard_btn_pressed = false
 
-font = Font()
-font:Load("font/upheavalmini.fnt")
+    if number_of_input <= 1 or main_menu_render <= 0 then
+        return
+    end
 
-btn_main_sprite = Sprite()
-btn_main_sprite:Load(BTN_MAIN_FILE_PATH, true)
-btn_main_sprite:Play("Idle")
+    -- Check if game is in main_menu
+    local inGame = Isaac.IsInGame()
+    local isPaused = game:IsPaused()
+    local inPauseMenu = game:IsPauseMenuOpen()
+    --print("Game is paused "..tostring(isPaused).." game in pause menu: "..tostring(inPauseMenu))
 
-completion_sprite = Sprite()
-completion_sprite:Load(COMPLETION_FILE_PATH, true)
-completion_sprite:Play("Idle")
+    if Isaac.GetPlayer() == not nil or inGame or inPauseMenu then
+        return
+    end
 
-completion_outline_sprite = Sprite()
-completion_outline_sprite:Load(COMPLETION_OUTLINE_FILE_PATH, true)
-completion_outline_sprite:Play("Idle")
+    mod:CheckMenuState()
 
-completion_gold_sprite = Sprite()
-completion_gold_sprite:Load(COMPLETION_GOLD_FILE_PATH, true)
-completion_gold_sprite:Play("Idle")
-
-portrait_sprite = Sprite()
-portrait_sprite:Load(PORTRAIT_FILE_PATH, true)
-
-portrait_alt_sprite = Sprite()
-portrait_alt_sprite:Load(PORTRAIT_ALT_FILE_PATH, true)
-
-bg_sprite = Sprite()
-bg_sprite:Load(BG_FILE_PATH, true)
-bg_sprite:Play("Idle")
+end
+]]
 
 -- Callback
 mod:AddCallback(ModCallbacks.MC_MAIN_MENU_RENDER, mod.MainMenuRender)
-mod:AddCallback(ModCallbacks.MC_MENU_INPUT_ACTION, mod.MenuInputAction) -- Only for main menu
+--mod:AddCallback(ModCallbacks.MC_MENU_INPUT_ACTION, mod.MenuInputAction)

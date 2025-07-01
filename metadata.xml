@@ -3,10 +3,28 @@
     <name>Completion-Marks Recap Screen [REPENTOGON]</name>
     <directory>completion marks recap screen</directory>
     <id>3508416290</id>
-    <description>Mod require Repentagon in order to work!
+    <description>[b]WARNING[/b] : Mod requires [b]Repentagon[/b] in order to work.
 
-A main-menu mod allowing to show all characters completion marks post-it at once! </description>
-    <version>1.1</version>
+For the input a [b]Keyboard[/b] is also required, I am doing my best to take in charge gamepad controls in near future.
+
+This mod contains minor spoiler like the number of characters existing in the game, if you will to fully discover the game wait until unlocking all characters.
+
+[h2] Description [/h2]
+
+This mod allow you to see all your character completion marks post-it at once!
+Directly from the &quot;Character Selection&quot; Screen.
+
+[hr][/hr]
+
+[h2]How to use[/h2]
+In the character selection : Press T to see the Recap Screen,
+
+Once you unlocked Tainteds you can also press Y to see the combined page.
+
+[hr][/hr]
+
+Thank you!</description>
+    <version>1.5</version>
     <visibility>Friends Only</visibility>
     <tag id="Lua"/>
 </metadata>
