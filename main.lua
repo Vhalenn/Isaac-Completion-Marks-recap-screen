@@ -227,7 +227,7 @@ function mod:DisplayInputButton(btnPos, scale, frameToShow)
         controllerSprite.Scale = Vector(scale, scale) --completion_base_scale, completion_base_scale)
         if controllerSprite then
             -- LT = Frame 12 & RT = Frame 13
-            local controllerBtn = frameToShow > 0 and 13 or 12
+            local controllerBtn = frameToShow > 1 and 13 or 12
             controllerSprites.SetFrame(controllerSprites, controllerBtn)
             controllerSprites.Render(controllerSprites, controllerBtnFinalPos)
         else
@@ -282,7 +282,8 @@ function mod:MainMenuRender() -- Called every frame in the menu
 
         -- Input btn
         local btnPos = Vector( -5, 80)
-        mod:DisplayInputButton(btnPos, completion_base_scale, 0)
+        local frame_to_show = display_menu and 1 or 0
+        mod:DisplayInputButton(btnPos, completion_base_scale, frame_to_show)
 
         -- Animation
         local anim_speed = 8
@@ -310,7 +311,7 @@ function mod:MainMenuRender() -- Called every frame in the menu
             local screenWidth = Isaac.GetScreenWidth()
             local screenHeight = Isaac.GetScreenHeight()
             local baseOffset = Vector(-15, 25)
-            local spacing = Vector(77, 82)
+            local spacing = Vector(77, 70)
             local chara_index = 0
             local last_line = false
             local last_line_missing = 1
@@ -319,7 +320,8 @@ function mod:MainMenuRender() -- Called every frame in the menu
             if all_character_mode then
                 chara_count = chara_count_base * 2 - 1
                 column = 9
-                spacing = spacing * 0.66
+                spacing.Y = spacing.Y + 11 -- Quick fix to look more consistent
+                spacing = spacing * 0.65
             end
 
             -- BG Sprite
@@ -377,25 +379,27 @@ function mod:MainMenuRender() -- Called every frame in the menu
             end
 
             local txt_pos
-            txt_pos = Isaac.WorldToMenuPosition(MainMenuType.CHARACTER, Vector(200, -5))
+            local txt_alti = 0
+            txt_pos = Isaac.WorldToMenuPosition(MainMenuType.CHARACTER, Vector(200, txt_alti))
             if titleSprite.IsFinished(titleSprite) then 
                 --titleSprite.SetFrame(titleSprite, 0)
                 --titleSprite.Play(titleSprite, "TextIn", true)
             end
+            titleSprite.Scale = Vector( 0.8, 0.8)
             titleSprite.Update(titleSprite)
             titleSprite.RenderLayer(titleSprite, 0, txt_pos)
             --titleSprite.Render(titleSprite, txt_pos)
 
-            txt_pos = Isaac.WorldToMenuPosition(MainMenuType.CHARACTER, Vector(120, -10))
-            local txt_scale = 1.5
+            txt_pos = Isaac.WorldToMenuPosition(MainMenuType.CHARACTER, Vector(150, txt_alti - 3))
+            local txt_scale = 1
             local txt_color = KColor(1, 1, 1, lerp_value)
-            font:DrawStringScaled("Completion recap ", txt_pos.X, txt_pos.Y, txt_scale, txt_scale, txt_color, 0, false)
+            font:DrawStringScaled("Completion recap", txt_pos.X, txt_pos.Y, txt_scale, txt_scale, txt_color, 0, 1)
             if debugLog then 
                 font:DrawStringScaled("Debug "..tostring(titleSprite.GetFrame(titleSprite).." "..tostring(titleSprite.IsFinished(titleSprite))), txt_pos.X, txt_pos.Y + 15, txt_scale, txt_scale, txt_color, 0, false)
             end
 
             -- Input Buttons
-            local btnPos = Vector( -30, 245)
+            local btnPos = Vector( -10, 240)
             local btnScale = 0.7
             btnPos.Y = btnPos.Y + (1 - math.min(lerp_value,1)) * offsetYPos
             mod:DisplayInputButton(btnPos, completion_base_scale * btnScale, 1)
